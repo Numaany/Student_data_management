@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduPulse 3D — Interactive Campus Analytics Studio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <!-- Chart.js, PapaParse, SheetJS (Excel), and Vanilla-Tilt for 3D Card Physics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+</head>
+<body>
+
+  <!-- Animated 3D Background Aurora Orbs -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <div class="app-layout">
+    <!-- Left Glass Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo-3d">🎓</div>
+        <div>
+          <h2>EduPulse <span>3D</span></h2>
+          <small>Next-Gen Student Hub</small>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" onclick="switchTab('dashboard', this)">
+          <span class="nav-icon">📊</span> Dashboard
+        </button>
+        <button class="nav-btn" onclick="switchTab('directory', this)">
+          <span class="nav-icon">👨‍🎓</span> Student Directory
+        </button>
+        <button class="nav-btn" onclick="switchTab('fees', this)">
+          <span class="nav-icon">💰</span> Fees & Finance
+        </button>
+        <button class="nav-btn" onclick="switchTab('events', this)">
+          <span class="nav-icon">🏅</span> Events & Challenges
+        </button>
+        <button class="nav-btn" onclick="switchTab('add-student', this)">
+          <span class="nav-icon">➕</span> Enroll / Import
+        </button>
+        <button class="nav-btn" onclick="switchTab('reports', this)">
+          <span class="nav-icon">📑</span> Insights & Alerts
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button onclick="exportCSV()" class="btn-3d btn-cyan">⬇️ Export CSV</button>
+        <button onclick="clearAllData()" class="btn-3d btn-pink">🔄 Reset Demo</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Executive Dashboard</h1>
+          <p id="pageSubtitle">Interactive 3D overview of academics, attendance, fees & campus events</p>
+        </div>
+        <div class="top-badge-3d" id="topPerformerBadge">🏆 Top Scorer: Loading...</div>
+      </header>
+
+      <!-- TAB 1: DASHBOARD -->
+      <div id="tab-dashboard" class="tab-section active">
+        <section class="kpi-grid">
+          <div class="kpi-card-3d glow-cyan" data-tilt data-tilt-max="10" data-tilt-glare data-tilt-max-glare="0.25">
+            <div class="kpi-icon-3d cyan">👥</div>
+            <div>
+              <span>Total Students</span>
+              <h3 id="totalStudents">0</h3>
+            </div>
+          </div>
+          <div class="kpi-card-3d glow-purple" data-tilt data-tilt-max="10" data-tilt-glare data-tilt-max-glare="0.25">
+            <div class="kpi-icon-3d purple">📈</div>
+            <div>
+              <span>Class Average</span>
+              <h3 id="classAvg">0%</h3>
+            </div>
+          </div>
+          <div class="kpi-card-3d glow-green" data-tilt data-tilt-max="10" data-tilt-glare data-tilt-max-glare="0.25">
+            <div class="kpi-icon-3d green">💰</div>
+            <div>
+              <span>Fees Collected</span>
+              <h3 id="dashFeeRate">0%</h3>
+            </div>
+          </div>
+          <div class="kpi-card-3d glow-amber" data-tilt data-tilt-max="10" data-tilt-glare data-tilt-max-glare="0.25">
+            <div class="kpi-icon-3d amber">🏅</div>
+            <div>
+              <span>Event Trophies</span>
+              <h3 id="dashEventCount">0</h3>
+            </div>
+          </div>
+        </section>
+
+        <section class="charts-grid">
+          <div class="glass-card">
+            <h3>🚀 Student Marks Leaderboard (Horizontal Bar)</h3>
+            <canvas id="marksChart"></canvas>
+          </div>
+          <div class="glass-card">
+            <h3>🕸️ Department Skill Matrix (Radar Chart)</h3>
+            <canvas id="radarChart"></canvas>
+          </div>
+        </section>
+
+        <section class="charts-grid">
+          <div class="glass-card">
+            <h3>🍩 Grade Distribution</h3>
+            <canvas id="gradeChart"></canvas>
+          </div>
+          <div class="glass-card">
+            <h3>✨ Attendance vs. Marks Correlation</h3>
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: STUDENT DIRECTORY -->
+      <div id="tab-directory" class="tab-section">
+        <div class="glass-card">
+          <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="🔍 Search student name or roll no..." oninput="renderTable()">
+            <select id="deptFilter" onchange="renderTable()">
+              <option value="ALL">All Departments</option>
+              <option value="CS">Computer Science (CS)</option>
+              <option value="IT">Information Tech (IT)</option>
+              <option value="ECE">Electronics (ECE)</option>
+              <option value="MECH">Mechanical (MECH)</option>
+            </select>
+            <select id="statusFilter" onchange="renderTable()">
+              <option value="ALL">All Academic Statuses</option>
+              <option value="PASS">Passed Only</option>
+              <option value="FAIL">Failed Only</option>
+              <option value="LOW_ATT">Low Attendance (&lt;75%)</option>
+            </select>
+          </div>
+          <p class="hint-text">💡 Tip: Click any student's name to open their interactive 3D Holographic Report Card!</p>
+
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
+                  <th>Dept</th>
+                  <th>Attendance</th>
+                  <th>Marks</th>
+                  <th>Grade</th>
+                  <th>Fee Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: FEES & FINANCE -->
+      <div id="tab-fees" class="tab-section">
+        <section class="kpi-grid">
+          <div class="kpi-card-3d glow-green" data-tilt data-tilt-max="8">
+            <div class="kpi-icon-3d green">💵</div>
+            <div>
+              <span>Total Collected</span>
+              <h3 id="totalCollected">₹0</h3>
+            </div>
+          </div>
+          <div class="kpi-card-3d glow-pink" data-tilt data-tilt-max="8">
+            <div class="kpi-icon-3d pink">⏳</div>
+            <div>
+              <span>Pending Dues</span>
+              <h3 id="totalPending">₹0</h3>
+            </div>
+          </div>
+          <div class="kpi-card-3d glow-cyan" data-tilt data-tilt-max="8">
+            <div class="kpi-icon-3d cyan">🏦</div>
+            <div>
+              <span>Cleared Accounts</span>
+              <h3 id="paidCount">0</h3>
+            </div>
+          </div>
+        </section>
+
+        <div class="charts-grid">
+          <div class="glass-card">
+            <h3>📊 Department Fee Collection (Stacked Bar)</h3>
+            <canvas id="feeChart"></canvas>
+          </div>
+          <div class="glass-card">
+            <h3>🥧 Overall Fee Ratio</h3>
+            <canvas id="feePieChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <h3>🧾 Student Fee Ledger</h3>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
+                  <th>Dept</th>
+                  <th>Total Fee</th>
+                  <th>Paid Amount</th>
+                  <th>Pending Due</th>
+                  <th>Status</th>
+                  <th>Quick Action</th>
+                </tr>
+              </thead>
+              <tbody id="feeTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: EVENTS & CHALLENGES -->
+      <div id="tab-events" class="tab-section">
+        <div class="two-col-grid">
+          <div class="glass-card">
+            <h3>🎯 Log Event / Challenge Achievement</h3>
+            <p class="muted">Record student wins in Tech Events, Sports, Hackathons, or Cultural Fests.</p>
+            <form id="eventForm" class="vertical-form">
+              <label>Select Student</label>
+              <select id="eventStudentSelect" required></select>
+
+              <label>Event Category</label>
+              <select id="eventCategory">
+                <option value="Tech Events">💻 Tech Events & Hackathons</option>
+                <option value="Sports">⚽ Sports & Athletics</option>
+                <option value="Challenges">🧩 Coding & Quiz Challenges</option>
+                <option value="Cultural">🎭 Cultural & Arts</option>
+              </select>
+
+              <label>Event / Competition Name</label>
+              <input type="text" id="eventName" placeholder="e.g., National Robotics Challenge" required>
+
+              <label>Achievement / Medal</label>
+              <select id="eventResult">
+                <option value="1st Place 🥇">1st Place 🥇</option>
+                <option value="2nd Place 🥈">2nd Place 🥈</option>
+                <option value="3rd Place 🥉">3rd Place 🥉</option>
+                <option value="Finalist ⭐">Finalist ⭐</option>
+                <option value="Participant 🎖️">Participant 🎖️</option>
+              </select>
+
+              <button type="submit" class="btn-3d btn-purple">➕ Add Event Trophy</button>
+            </form>
+          </div>
+
+          <div class="glass-card">
+            <h3>🎡 Event Category Breakdown (Polar Area)</h3>
+            <canvas id="eventPolarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <h3>🏆 Campus Hall of Fame & Activity Log</h3>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student Name</th>
+                  <th>Category</th>
+                  <th>Event / Challenge Name</th>
+                  <th>Achievement</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="eventTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ADD / IMPORT DATA (EXCEL + CSV SUPPORT) -->
+      <div id="tab-add-student" class="tab-section">
+        <div class="two-col-grid">
+          <div class="glass-card">
+            <h3>✍️ Enroll New Student</h3>
+            <p class="muted">Add academic, attendance, and fee records for a new student.</p>
+            <form id="studentForm" class="vertical-form">
+              <div class="row-inputs">
+                <div>
+                  <label>Roll Number</label>
+                  <input type="text" id="rollNo" placeholder="e.g., 107" required>
+                </div>
+                <div>
+                  <label>Department</label>
+                  <select id="department">
+                    <option value="CS">Computer Science (CS)</option>
+                    <option value="IT">Information Tech (IT)</option>
+                    <option value="ECE">Electronics (ECE)</option>
+                    <option value="MECH">Mechanical (MECH)</option>
+                  </select>
+                </div>
+              </div>
+              
+              <label>Full Name</label>
+              <input type="text" id="studentName" placeholder="e.g., Sneha Reddy" required>
+
+              <div class="row-inputs">
+                <div>
+                  <label>Attendance (%)</label>
+                  <input type="number" id="attendance" placeholder="0 - 100" min="0" max="100" required>
+                </div>
+                <div>
+                  <label>Marks (out of 100)</label>
+                  <input type="number" id="marks" placeholder="0 - 100" min="0" max="100" required>
+                </div>
+              </div>
+
+              <div class="row-inputs">
+                <div>
+                  <label>Total Semester Fee (₹)</label>
+                  <input type="number" id="totalFee" value="50000" min="0" required>
+                </div>
+                <div>
+                  <label>Fee Paid So Far (₹)</label>
+                  <input type="number" id="paidFee" placeholder="e.g., 50000" min="0" required>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-3d btn-purple">➕ Enroll Student</button>
+            </form>
+          </div>
+
+          <div class="glass-card">
+            <h3>📂 Bulk Import via Excel (.xlsx) or CSV</h3>
+            <p class="muted">Upload an Excel or CSV file with columns: <code>RollNo, Name, Department, Attendance, Marks, TotalFee, PaidFee</code></p>
+            
+            <label for="fileUpload" class="upload-dropzone-3d">
+              <span class="upload-icon">📊</span>
+              <strong>Drop or Click to Upload Excel (.xlsx, .xls) or .CSV</strong>
+              <small>Automatically reads your sheet and merges records into your dashboard</small>
+            </label>
+            <input type="file" id="fileUpload" accept=".csv, .xlsx, .xls" hidden>
+
+            <div style="margin-top: 1.2rem;">
+              <button type="button" onclick="downloadSampleExcel()" class="btn-3d btn-cyan" style="width: 100%;">
+                📥 Download Sample Excel Template (.xlsx)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: REPORTS & INSIGHTS -->
+      <div id="tab-reports" class="tab-section">
+        <div class="two-col-grid">
+          <div class="glass-card">
+            <h3>🏅 Top 3 Academic Star Performers</h3>
+            <p class="muted">Highest scoring students across all departments</p>
+            <div id="leaderboardList" class="insight-list"></div>
+          </div>
+
+          <div class="glass-card">
+            <h3>🚨 At-Risk & Fee Defaulter Alerts</h3>
+            <p class="muted">Students needing academic, attendance, or fee follow-up</p>
+            <div id="atRiskList" class="insight-list"></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 3D HOLOGRAPHIC STUDENT REPORT MODAL -->
+  <div id="studentModal" class="modal-overlay" onclick="closeModal(event)">
+    <div class="holo-card-3d" data-tilt data-tilt-max="12" data-tilt-glare data-tilt-max-glare="0.35">
+      <button class="close-modal" onclick="document.getElementById('studentModal').style.display='none'">✖</button>
+      <div class="holo-header">
+        <div class="avatar-3d" id="modalAvatar">AS</div>
+        <div>
+          <span class="holo-tag" id="modalDept">CS DEPARTMENT</span>
+          <h2 id="modalName">Aarav Sharma</h2>
+          <p id="modalRoll">Roll No: #101</p>
+        </div>
+      </div>
+      <div class="holo-stats">
+        <div class="holo-stat-box">
+          <span>Marks</span>
+          <strong id="modalMarks">88%</strong>
+        </div>
+        <div class="holo-stat-box">
+          <span>Attendance</span>
+          <strong id="modalAtt">92%</strong>
+        </div>
+        <div class="holo-stat-box">
+          <span>Grade</span>
+          <strong id="modalGrade">A</strong>
+        </div>
+      </div>
+      <div class="holo-extra">
+        <p id="modalFeeStatus">💰 Fee Status: Fully Paid (₹50,000)</p>
+        <p id="modalEventsList">🏅 Events: Smart India Hackathon (1st Place 🥇)</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
